@@ -210,9 +210,15 @@
       return table[id];
     }
     events.forEach(function (ev) {
-      if (!ev || !ev.status || !ev.status.type || ev.status.type.state !== 'post') return;
+      if (!ev) return;
       var s = sidesOf(ev);
       if (!s.home || !s.away || !s.home.team || !s.away.team) return;
+      // Sembrar todos los equipos del torneo, aunque aún no jueguen:
+      // al arrancar el Clausura (antes de la Jornada 1) la tabla debe
+      // mostrar a los 18 en cero, no salir vacía ni parcial.
+      rowFor(s.home.team.id);
+      rowFor(s.away.team.id);
+      if (!ev.status || !ev.status.type || ev.status.type.state !== 'post') return;
       var hs = parseInt(s.home.score, 10), as = parseInt(s.away.score, 10);
       if (isNaN(hs) || isNaN(as)) return;
       if (!isRegular(ev)) return;
