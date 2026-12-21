@@ -330,7 +330,10 @@
       renderMatches();
       return Promise.resolve();
     }
-    var url = ESPN + '/scoreboard' + (state.dayOffset === 0 ? '' : '?dates=' + dateKey(d));
+    // Siempre con fecha explícita: sin ?dates=, ESPN devuelve la última
+    // jornada jugada y en el receso "Hoy" mostraba la final de hace días,
+    // sin botón para saltar a los próximos partidos.
+    var url = ESPN + '/scoreboard?dates=' + dateKey(d);
     $('matches').innerHTML = loadingHTML('Cargando partidos…');
     $('matches').classList.remove('single');
     $('matches').classList.remove('two');
