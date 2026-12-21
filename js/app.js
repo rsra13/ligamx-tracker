@@ -375,6 +375,50 @@
     return '<span class="status-pill pre">' + esc(sameDay ? fmtTime(d) : fmtDate(d) + ' ' + fmtTime(d)) + '</span>';
   }
 
+  // Primer día con partidos después del día mostrado, como offset desde hoy.
+  // En el receso (p. ej. del 14 dic al 8 ene) evita tocar "día siguiente"
+  // una y otra vez para llegar a la próxima jornada.
+  function nextMatchOffset(events, fromDate) {
+    var fromKey = dateKey(fromDate), best = null;
+    (events || []).forEach(function (e) {
+      if (!e || !e.date) return;
+      var d = new Date(e.date);
+      if (isNaN(d) || dateKey(d) <= fromKey) return;
+      if (!best || d < best) best = d;
+    });
+    if (!best) return null;
+    var today = new Date();
+    var a = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    var b = new Date(best.getFullYear(), best.getMonth(), best.getDate());
+    return Math.round((b - a) / 86400000);
+  }
+
+  function goToNextMatchday(btn) {
+    var from = dayForOffset(state.dayOffset);
+    btn.disabled = true;
+    btn.textContent = 'Buscando…';
+    // El mes mostrado y los dos siguientes cubren recesos de hasta ~45 días.
+    var jobs = [0, 1, 2].map(function (i) {
+      var d = new Date(from.getFullYear(), from.getMonth() + i, 1);
+      var mm = d.getMonth() + 1;
+      var key = d.getFullYear() + (mm < 10 ? '0' + mm : '' + mm);
+      return fetchJSON(ESPN + '/scoreboard?dates=' + key)
+        .then(function (data) { return data.events || []; })
+        .catch(function () { return []; });
+    });
+    Promise.all(jobs).then(function (lists) {
+      var events = [];
+      lists.forEach(function (l) { events = events.concat(l); });
+      var off = nextMatchOffset(events, from);
+      if (off == null) {
+        btn.textContent = 'No hay partidos próximos en el calendario.';
+        return;
+      }
+      state.dayOffset = off;
+      loadScoreboard();
+    });
+  }
+
   function renderMatches() {
     var sb = state.scoreboard;
     $('dayLabel').textContent = state.dayOffset === 0 ? 'Hoy · ' + fmtDate(new Date()) : fmtDate(dayForOffset(state.dayOffset));
@@ -392,7 +436,10 @@
     if (!events.length) {
       box.classList.remove('single');
       box.classList.remove('two');
-      box.innerHTML = '<div class="empty">No hay partidos de Liga MX este día.</div>';
+      box.innerHTML = '<div class="empty">No hay partidos de Liga MX este día.' +
+        '<br><br><button id="nextMatchBtn" class="lead-btn">Ver próximos partidos ›</button></div>';
+      var btn = $('nextMatchBtn');
+      if (btn) btn.addEventListener('click', function () { goToNextMatchday(btn); });
       return;
     }
     // Con 1 o 2 partidos la fila no llena la rejilla: centrar las tarjetas.
